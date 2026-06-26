@@ -33,12 +33,26 @@ class VerifyView(discord.ui.View):
         try:
             guild = interaction.guild
             role = discord.utils.get(guild.roles, name=VERIFY_ROLE_NAME)
+
+            # Auto-create the role if missing. A role the bot creates is placed
+            # directly BELOW the bot's own top role, so the bot always has
+            # hierarchy permission to assign it — no manual drag required.
             if not role:
-                await interaction.response.send_message(
-                    f"Role '{VERIFY_ROLE_NAME}' not found. Ask admin to create it.",
-                    ephemeral=True
-                )
-                return
+                try:
+                    role = await guild.create_role(
+                        name=VERIFY_ROLE_NAME,
+                        colour=discord.Colour(0x2ECC71),
+                        mentionable=False,
+                        reason="Auto-created by Verify Bot"
+                    )
+                    print(f"[VERIFY] Auto-created role '{VERIFY_ROLE_NAME}'")
+                except discord.Forbidden:
+                    await interaction.response.send_message(
+                        f"Cannot create role '{VERIFY_ROLE_NAME}'. "
+                        "Bot needs the **Manage Roles** permission.",
+                        ephemeral=True
+                    )
+                    return
 
             if role in interaction.user.roles:
                 await interaction.response.send_message(
@@ -53,7 +67,8 @@ class VerifyView(discord.ui.View):
             print(f"[VERIFY] {interaction.user} verified")
         except discord.Forbidden:
             await interaction.response.send_message(
-                "Bot cannot assign role. Check role hierarchy.",
+                "Bot cannot assign role. Make sure the bot has **Manage Roles** "
+                "and its role sits above the verify role.",
                 ephemeral=True
             )
         except Exception as e:
